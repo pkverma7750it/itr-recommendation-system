@@ -1,0 +1,25 @@
+# Java
+target/
+*.class
+*.log
+
+# Maven
+pom.xml.tag
+pom.xml.releaseBackup
+
+# IDE
+.vscode/
+.idea/
+*.iml
+
+# Node
+node_modules/
+npm-debug.log
+
+# React
+/build
+.env.local
+
+# OS
+.DS_Store
+Thumbs.db
