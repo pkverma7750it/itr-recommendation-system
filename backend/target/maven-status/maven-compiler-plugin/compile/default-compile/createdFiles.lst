@@ -1,0 +1,12 @@
+com\itr\controller\ITRController.class
+com\itr\model\QuestionSession.class
+com\itr\service\QuestionnaireService.class
+com\itr\config\DroolsConfig.class
+com\itr\model\TaxPayerProfile.class
+com\itr\model\Question.class
+com\itr\controller\QuestionController.class
+com\itr\ItrApplication.class
+com\itr\service\RuleEngineService.class
+com\itr\model\Recommendation.class
+com\itr\model\Answer.class
+com\itr\service\DroolsRuleEngineService.class

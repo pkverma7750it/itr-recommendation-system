@@ -1,0 +1,211 @@
+package com.itr.rules
+
+import com.itr.model.TaxPayerProfile;
+import com.itr.model.Recommendation;
+
+// ITR-1: For resident individuals with simple income
+rule "ITR-1 - Salaried Individual with Simple Income"
+    salience 100
+    when
+        $p: TaxPayerProfile( 
+            individual == true,
+            totalIncome <= 5000000,
+            hasBusinessIncome == false,
+            hasProfessionalIncome == false,
+            hasCapitalGains == false,
+            housePropertyCount <= 1,
+            agriculturalIncome <= 5000,
+            director == false,
+            hasForeignIncome == false,
+            hasForeignAssets == false,
+            hasUnlistedShares == false
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-1 (Sahaj)");
+        rec.setConfidenceScore(95);
+        rec.setSummary("✅ You are eligible for ITR-1 - For salaried individuals with simple income sources");
+        rec.addReason("✓ Income: ₹" + $p.getTotalIncome() + " (≤ ₹50 lakhs)");
+        rec.addReason("✓ No business or professional income");
+        rec.addReason("✓ No capital gains");
+        rec.addReason("✓ Single house property");
+        rec.addReason("✓ Not a company director");
+        insert(rec);
+end
+
+// ITR-2 - For individuals with capital gains or multiple properties
+rule "ITR-2 - Individuals with Capital Gains or Multiple Properties"
+    salience 95
+    when
+        $p: TaxPayerProfile(
+            individual == true,
+            hasBusinessIncome == false,
+            hasProfessionalIncome == false,
+            ( totalIncome > 5000000 || 
+              housePropertyCount > 1 || 
+              hasCapitalGains == true || 
+              hasForeignIncome == true || 
+              director == true ||
+              hasUnlistedShares == true )
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-2");
+        rec.setConfidenceScore(90);
+        rec.setSummary("📋 ITR-2 is required - For individuals with capital gains, multiple properties, or directorship");
+        
+        if ($p.getHousePropertyCount() > 1) {
+            rec.addReason("🏠 Multiple house properties: " + $p.getHousePropertyCount());
+        }
+        if ($p.hasCapitalGains()) {
+            rec.addReason("📈 Capital gains present");
+        }
+        if ($p.getTotalIncome() > 5000000) {
+            rec.addReason("💰 Income exceeds ₹50 lakhs");
+        }
+        if ($p.isDirector()) {
+            rec.addReason("👔 Director in a company");
+        }
+        insert(rec);
+end
+
+// ITR-3 - For individuals with business or professional income
+rule "ITR-3 - Business or Professional Income"
+    salience 100
+    when
+        $p: TaxPayerProfile(
+            individual == true,
+            ( hasBusinessIncome == true || hasProfessionalIncome == true )
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-3");
+        rec.setConfidenceScore(100);
+        rec.setSummary("💼 ITR-3 is required - For individuals having business or professional income");
+        rec.addReason("Business or professional income detected");
+        if ($p.hasBusinessIncome()) {
+            rec.addReason("  • Business income present");
+        }
+        if ($p.hasProfessionalIncome()) {
+            rec.addReason("  • Professional income present");
+        }
+        insert(rec);
+end
+
+// ITR-4 - For HUF (Hindu Undivided Family)
+rule "ITR-2 - Hindu Undivided Family (HUF)"
+    salience 93
+    when
+        $p: TaxPayerProfile(
+            HUF == true,
+            hasBusinessIncome == false,
+            hasProfessionalIncome == false
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-2");
+        rec.setConfidenceScore(90);
+        rec.setSummary("📋 ITR-2 is required - For Hindu Undivided Family (HUF) without business income");
+        rec.addReason("✓ Hindu Undivided Family (HUF)");
+        rec.addReason("✓ No business or professional income");
+        insert(rec);
+end
+
+// ITR-3 - For HUF with business income
+rule "ITR-3 - HUF with Business Income"
+    salience 98
+    when
+        $p: TaxPayerProfile(
+            HUF == true,
+            ( hasBusinessIncome == true || hasProfessionalIncome == true )
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-3");
+        rec.setConfidenceScore(100);
+        rec.setSummary("💼 ITR-3 is required - For HUF having business or professional income");
+        rec.addReason("✓ Hindu Undivided Family (HUF)");
+        rec.addReason("✓ Business or professional income present");
+        insert(rec);
+end
+
+// ITR-5 - For Firms, LLPs, AOPs
+rule "ITR-5 - Firms, LLPs, Association of Persons (AOP)"
+    salience 98
+    when
+        $p: TaxPayerProfile(
+            ( firm == true || LLP == true || AOP == true ),
+            company == false,
+            trust == false
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-5");
+        rec.setConfidenceScore(100);
+        rec.setSummary("🏢 ITR-5 is required - For Firms, LLPs, Association of Persons (AOPs)");
+        
+        if ($p.isFirm()) {
+            rec.addReason("✓ Partnership Firm");
+        }
+        if ($p.isLLP()) {
+            rec.addReason("✓ Limited Liability Partnership (LLP)");
+        }
+        if ($p.isAOP()) {
+            rec.addReason("✓ Association of Persons (AOP)");
+        }
+        insert(rec);
+end
+
+// ITR-6 - For Companies
+rule "ITR-6 - Companies"
+    salience 99
+    when
+        $p: TaxPayerProfile(
+            company == true,
+            claimsSection11 == false
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-6");
+        rec.setConfidenceScore(100);
+        rec.setSummary("🏭 ITR-6 is required - For companies registered under the Companies Act");
+        rec.addReason("✓ Company registered under Companies Act");
+        rec.addReason("✓ Mandatory e-filing required");
+        insert(rec);
+end
+
+// ITR-7 - For Trusts and Charitable Institutions
+rule "ITR-7 - Trusts, Charitable Institutions"
+    salience 99
+    when
+        $p: TaxPayerProfile(
+            trust == true || claimsSection11 == true
+        )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-7");
+        rec.setConfidenceScore(100);
+        rec.setSummary("🛐 ITR-7 is required - For Trusts, Charitable/Religious Institutions");
+        rec.addReason("✓ Charitable/Religious Trust");
+        if ($p.isClaimsSection11()) {
+            rec.addReason("✓ Claiming exemption under Section 11");
+        }
+        insert(rec);
+end
+
+// ITR-7 - For Political Parties
+rule "ITR-7 - Political Parties"
+    salience 99
+    when
+        $p: TaxPayerProfile( politicalParty == true )
+    then
+        Recommendation rec = new Recommendation();
+        rec.setItrType("ITR-7");
+        rec.setConfidenceScore(100);
+        rec.setSummary("🛐 ITR-7 is required - For Political Parties");
+        rec.addReason("✓ Political Party registered under Section 29A");
+        rec.addReason("✓ Mandatory filing even if income is exempt");
+        insert(rec);
+end
+
+// Default rule removed - now we always match something
